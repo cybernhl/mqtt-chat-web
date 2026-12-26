@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MQTT 聊天</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #eee; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+  input, button { padding: 8px; margin: 4px 0; border-radius: 6px; border: 1px solid #444; }
+  input { background: #222; color: #eee; width: 100%; box-sizing: border-box; }
+  button { background: #2b6cb0; color: #fff; cursor: pointer; }
+  #log { white-space: pre-wrap; background: #1a1a1a; padding: 12px; border-radius: 8px; min-height: 240px; }
+  .row { display: flex; gap: 8px; } .row input { flex: 1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MQTT 聊天（網頁版）</h1>
+  <p id="status">未連線</p>
+  <input id="initUrl" value="wss://broker.emqx.io:8084/mqtt" aria-label="init broker WSS">
+  <input id="namespace" placeholder="topic namespace（測試用，正式版留空）">
+  <input id="serverPub" placeholder="server 公鑰（base64，pin 驗證公告）">
+  <div class="row">
+    <input id="nickname" placeholder="暱稱">
+    <input id="invite" placeholder="邀請碼（首次綁定）">
+  </div>
+  <button id="connectBtn">連線＋註冊/登入</button>
+  <div class="row">
+    <input id="roomName" placeholder="新群組名稱">
+    <button id="createRoomBtn">建群組</button>
+  </div>
+  <div class="row">
+    <input id="memberId" placeholder="要加入的 user_id">
+    <button id="addMemberBtn">加入目前群組</button>
+  </div>
+  <p>目前群組：<span id="currentRoom">（無）</span>　我的 user_id：<span id="myId">（未註冊）</span></p>
+  <div id="log"></div>
+  <div class="row">
+    <input id="text" placeholder="輸入訊息">
+    <button id="sendBtn">送出</button>
+  </div>
+</main>
+<script src="vendor/libsodium.js"></script>
+<script src="vendor/libsodium-wrappers.js"></script>
+<script src="vendor/mqtt.min.js"></script>
+<script src="core.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const log = (s) => { $("log").textContent += s + "\n"; };
+let core = null, currentRoom = null;
+
+$("connectBtn").onclick = async () => {
+  try {
+    core = await ChatCore.create({
+      mqtt: window.mqtt, sodium: window.sodium, namespace: $("namespace").value,
+      onEvent: (m) => {
+        if (m.type === "chat") log(`${m.sender}: ${m.text}`);
+        if (m.type === "room_key") {
+          currentRoom = m.room_id; $("currentRoom").textContent = m.room_name + " (" + m.room_id + ")";
+          log("已加入群組 " + m.room_name);
+        }
+      }});
+    core.newIdentity();  // TODO: persist identity in IndexedDB
+    const ann = await core.connectInit($("initUrl").value, $("serverPub").value.trim());
+    log("公告驗證通過，broker real: " + ann.broker_real.host);
+    if ($("invite").value.trim()) {
+      await core.register($("invite").value.trim(), $("nickname").value || "web");
+    }
+    $("myId").textContent = core.userId || "（需邀請碼註冊）";
+    await core.login(8084);
+    $("status").textContent = "已登入 broker real";
+  } catch (e) { log("錯誤: " + e.message); }
+};
+$("createRoomBtn").onclick = async () => {
+  currentRoom = await core.createRoom($("roomName").value || "群組");
+  $("currentRoom").textContent = currentRoom;
+  log("群組建立: " + currentRoom);
+};
+$("addMemberBtn").onclick = async () => {
+  await core.addMember(currentRoom, $("memberId").value.trim());
+  log("已加入成員 " + $("memberId").value.trim());
+};
+$("sendBtn").onclick = async () => {
+  const text = $("text").value.trim(); if (!text || !currentRoom) return;
+  await core.sendText(currentRoom, text);
+  log("我: " + text); $("text").value = "";
+};
+</script>
+</body>
+</html>
