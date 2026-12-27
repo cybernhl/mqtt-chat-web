@@ -19,3 +19,5 @@
   client 聊天先文字；圖片後加，初步想法：圖片轉 base64 放進 E2EE envelope
   （type=image、mime、寬高、base64 密文），小圖先行並設大小上限，
   大圖之後再做分片或外部儲存＋雜湊引用，避免 MQTT 大 payload。
+- 2026-12-27：Pages 由 Sit 啟用 main/root 直接部署（https://cybernhl.github.io/mqtt-chat-web/ 已上線），
+  移除 deploy-pages workflow 避免與 branch 部署衝突造成失敗 run。
