@@ -72,7 +72,7 @@
       if (i >= 0) return Promise.resolve(this.inbox.splice(i, 1)[0]);
       return new Promise((resolve, reject) => {
         const w = { pred, resolve }; this.waiters.push(w);
-        setTimeout(() => reject(new Error("timeout waiting message")), timeoutMs);
+        setTimeout(() => reject(new Error("等不到 server 回應：檢查 namespace 是否與 server 一致、server 是否在線")), timeoutMs);
       });
     }
     _connect(url, opts = {}) {
