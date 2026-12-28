@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>取得邀請碼</title>
+<style>body{font-family:system-ui;max-width:560px;margin:24px auto;padding:0 16px}
+input,button{width:100%;padding:10px;margin:6px 0;box-sizing:border-box}
+#out{word-break:break-all;background:#f4f4f4;padding:12px;border-radius:8px}</style>
+</head><body>
+<h2>取得邀請碼</h2>
+<p>向 server 的邀請碼 API 取得一次性邀請碼。API 位址與 admin token 由管理者提供，不寫死在公開頁面。</p>
+<input id="api" placeholder="API 位址，例如 https://your-server.example:18080/invite">
+<input id="token" type="password" placeholder="admin token">
+<button id="go">取得邀請碼</button>
+<div id="out"></div>
+<script>
+document.getElementById("go").onclick = async () => {
+  const out = document.getElementById("out");
+  out.textContent = "請求中…";
+  try {
+    const r = await fetch(document.getElementById("api").value.trim(), {
+      method: "POST",
+      headers: { "X-Admin-Token": document.getElementById("token").value }
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    out.innerHTML = "邀請碼（一次性）：<b>" + j.invite + "</b><br>" +
+      '<a href="./?invite=' + encodeURIComponent(j.invite) + '">用這個邀請碼開啟聊天</a>';
+  } catch (e) { out.textContent = "失敗：" + e.message; }
+};
+</script></body></html>

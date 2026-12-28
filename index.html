@@ -26,9 +26,11 @@
 <main>
   <h1>MQTT 聊天（網頁版）</h1>
   <p id="status">未連線</p>
+  <details id="advanced"><summary>進階設定（init broker / namespace / server 公鑰）</summary>
   <input id="initUrl" value="wss://broker.emqx.io:8084/mqtt" aria-label="init broker WSS">
   <input id="namespace" value="mqtt-chat-test/" placeholder="topic namespace（測試用，正式版留空）">
   <input id="serverPub" placeholder="server 公鑰（base64，pin 驗證公告）">
+  </details>
   <div class="row">
     <input id="nickname" placeholder="暱稱">
     <input id="invite" placeholder="邀請碼（首次綁定）">
@@ -66,6 +68,8 @@ if (window.CHAT_CONFIG) {
   $("initUrl").value = CHAT_CONFIG.initUrl || $("initUrl").value;
   $("namespace").value = CHAT_CONFIG.namespace ?? $("namespace").value;
   $("serverPub").value = CHAT_CONFIG.serverPub || "";
+  const qInvite = new URLSearchParams(location.search).get("invite");
+  if (qInvite) $("invite").value = qInvite;
 }
 const log = (s) => { $("log").textContent += s + "\n"; };
 let core = null, currentRoom = null;
