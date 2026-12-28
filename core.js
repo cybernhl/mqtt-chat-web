@@ -37,6 +37,15 @@
       this.identity = { edPub: sign.publicKey, edPriv: sign.privateKey, xPub, xPriv };
       return this.identity;
     }
+    exportIdentity() {
+      return { edPub: b64e(this.identity.edPub), edPriv: b64e(this.identity.edPriv),
+               xPub: b64e(this.identity.xPub), xPriv: b64e(this.identity.xPriv), userId: this.userId };
+    }
+    importIdentity(d) {
+      this.identity = { edPub: b64d(d.edPub), edPriv: b64d(d.edPriv),
+                        xPub: b64d(d.xPub), xPriv: b64d(d.xPriv) };
+      this.userId = d.userId;
+    }
     async fingerprint() {
       const h = await global.crypto.subtle.digest("SHA-256", this.identity.edPub);
       return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);

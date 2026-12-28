@@ -106,11 +106,14 @@ $("connectBtn").onclick = async () => {
           log("已加入" + (m.kind === "dm" ? "一對一對話" : "群組 " + m.room_name));
         }
       }});
-    core.newIdentity();  // TODO: persist identity in IndexedDB
+    const saved = localStorage.getItem("mqtt-chat-identity");
+    if (saved) { core.importIdentity(JSON.parse(saved)); log("已載入本機身分"); }
+    else core.newIdentity();
     const ann = await core.connectInit($("initUrl").value, $("serverPub").value.trim());
     log("公告驗證通過，broker real: " + ann.broker_real.host);
-    if ($("invite").value.trim()) {
+    if (!core.userId && $("invite").value.trim()) {
       await core.register($("invite").value.trim(), $("nickname").value || "web");
+      localStorage.setItem("mqtt-chat-identity", JSON.stringify(core.exportIdentity()));
     }
     $("myId").textContent = core.userId || "（需邀請碼註冊）";
     await core.login(8084);
@@ -136,6 +139,8 @@ $("searchBtn").onclick = async () => {
       const sm = document.createElement("small"); sm.textContent = u.user_id;
       b.appendChild(sm);
       b.onclick = async () => {
+        if (b.disabled) return; b.disabled = true;
+        setTimeout(() => { b.disabled = false; }, 3000);
         core.peers[u.user_id] = { ...(core.peers[u.user_id] || {}), ...u };
         const roomId = await core.openDm(u.user_id);
         showRoom(roomId);
