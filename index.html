@@ -68,8 +68,6 @@ if (window.CHAT_CONFIG) {
   $("initUrl").value = CHAT_CONFIG.initUrl || $("initUrl").value;
   $("namespace").value = CHAT_CONFIG.namespace ?? $("namespace").value;
   $("serverPub").value = CHAT_CONFIG.serverPub || "";
-  const qInvite = new URLSearchParams(location.search).get("invite");
-  if (qInvite) $("invite").value = qInvite;
 }
 const log = (s) => { $("log").textContent += s + "\n"; };
 let core = null, currentRoom = null;

@@ -24,7 +24,7 @@ document.getElementById("go").onclick = async () => {
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.status);
     out.innerHTML = "邀請碼（一次性）：<b>" + j.invite + "</b><br>" +
-      '<a href="./?invite=' + encodeURIComponent(j.invite) + '">用這個邀請碼開啟聊天</a>';
+      "複製後貼到聊天網頁或 client app 的邀請碼欄位。";
   } catch (e) { out.textContent = "失敗：" + e.message; }
 };
 </script></body></html>
