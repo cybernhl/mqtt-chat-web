@@ -10,7 +10,15 @@
   input, button { padding: 8px; margin: 4px 0; border-radius: 6px; border: 1px solid #444; }
   input { background: #222; color: #eee; width: 100%; box-sizing: border-box; }
   button { background: #2b6cb0; color: #fff; cursor: pointer; }
-  #log { white-space: pre-wrap; background: #1a1a1a; padding: 12px; border-radius: 8px; min-height: 240px; }
+  #log { white-space: pre-wrap; color: #888; font-size: 13px; padding: 6px 2px; }
+  #chat { background: #1a1a1a; padding: 12px; border-radius: 8px; min-height: 240px;
+          display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 75%; padding: 8px 12px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; }
+  .msg .who { font-size: 12px; opacity: .75; margin-bottom: 2px; }
+  .mine { align-self: flex-end; background: #2b6cb0; color: #fff; border-bottom-right-radius: 4px; }
+  .theirs { align-self: flex-start; background: #2d2d2d; color: #eee; border-bottom-left-radius: 4px; }
+  .user { display: block; width: 100%; text-align: left; background: #222; margin: 4px 0; }
+  .user small { color: #999; }
   .row { display: flex; gap: 8px; } .row input { flex: 1; }
 </style>
 </head>
@@ -34,7 +42,13 @@
     <input id="memberId" placeholder="要加入的 user_id">
     <button id="addMemberBtn">加入目前群組</button>
   </div>
-  <p>目前群組：<span id="currentRoom">（無）</span>　我的 user_id：<span id="myId">（未註冊）</span></p>
+  <div class="row">
+    <input id="searchQ" placeholder="搜尋使用者（暱稱或 user_id，留空列全部）">
+    <button id="searchBtn">搜尋</button>
+  </div>
+  <div id="results"></div>
+  <p>目前對話：<span id="currentRoom">（無）</span>　我的 user_id：<span id="myId">（未註冊）</span></p>
+  <div id="chat"></div>
   <div id="log"></div>
   <div class="row">
     <input id="text" placeholder="輸入訊息">
@@ -49,16 +63,41 @@
 const $ = (id) => document.getElementById(id);
 const log = (s) => { $("log").textContent += s + "\n"; };
 let core = null, currentRoom = null;
+const nick = (uid) => (core && core.peers[uid] && core.peers[uid].nickname) || uid;
+function roomLabel(roomId) {
+  const r = core.rooms[roomId] || {};
+  if (r.kind === "dm") {
+    return nick(r.dmWith) + " (" + roomId + ")";
+  }
+  return (r.name || "群組") + " (" + roomId + ")";
+}
+function bubble(sender, text) {
+  const d = document.createElement("div");
+  d.className = "msg " + (sender === core.userId ? "mine" : "theirs");
+  if (sender !== core.userId) {
+    const w = document.createElement("div"); w.className = "who"; w.textContent = nick(sender);
+    d.appendChild(w);
+  }
+  d.appendChild(document.createTextNode(text));
+  $("chat").appendChild(d);
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+function showRoom(roomId) {
+  currentRoom = roomId;
+  $("currentRoom").textContent = roomLabel(roomId);
+  $("chat").innerHTML = "";
+  for (const m of core.history[roomId] || []) bubble(m.sender, m.text);
+}
 
 $("connectBtn").onclick = async () => {
   try {
     core = await ChatCore.create({
       mqtt: window.mqtt, sodium: window.sodium, namespace: $("namespace").value,
       onEvent: (m) => {
-        if (m.type === "chat") log(`${m.sender}: ${m.text}`);
+        if (m.type === "chat" && m.room_id === currentRoom) bubble(m.sender, m.text);
         if (m.type === "room_key") {
-          currentRoom = m.room_id; $("currentRoom").textContent = m.room_name + " (" + m.room_id + ")";
-          log("已加入群組 " + m.room_name);
+          showRoom(m.room_id);
+          log("已加入" + (m.kind === "dm" ? "一對一對話" : "群組 " + m.room_name));
         }
       }});
     core.newIdentity();  // TODO: persist identity in IndexedDB
@@ -73,9 +112,32 @@ $("connectBtn").onclick = async () => {
   } catch (e) { log("錯誤: " + e.message); }
 };
 $("createRoomBtn").onclick = async () => {
-  currentRoom = await core.createRoom($("roomName").value || "群組");
-  $("currentRoom").textContent = currentRoom;
-  log("群組建立: " + currentRoom);
+  const name = $("roomName").value || "群組";
+  const roomId = await core.createRoom(name);
+  showRoom(roomId);
+  log("群組建立: " + name + " (" + roomId + ")");
+};
+$("searchBtn").onclick = async () => {
+  try {
+    const users = await core.searchUsers($("searchQ").value.trim());
+    $("results").innerHTML = "";
+    if (!users.length) { log("搜尋無結果"); return; }
+    for (const u of users) {
+      const b = document.createElement("button");
+      b.className = "user";
+      b.innerHTML = "";
+      b.appendChild(document.createTextNode(u.nickname + " "));
+      const sm = document.createElement("small"); sm.textContent = u.user_id;
+      b.appendChild(sm);
+      b.onclick = async () => {
+        core.peers[u.user_id] = { ...(core.peers[u.user_id] || {}), ...u };
+        const roomId = await core.openDm(u.user_id);
+        showRoom(roomId);
+        log("開始與 " + u.nickname + " 一對一聊天");
+      };
+      $("results").appendChild(b);
+    }
+  } catch (e) { log("錯誤: " + e.message); }
 };
 $("addMemberBtn").onclick = async () => {
   await core.addMember(currentRoom, $("memberId").value.trim());
@@ -84,7 +146,7 @@ $("addMemberBtn").onclick = async () => {
 $("sendBtn").onclick = async () => {
   const text = $("text").value.trim(); if (!text || !currentRoom) return;
   await core.sendText(currentRoom, text);
-  log("我: " + text); $("text").value = "";
+  bubble(core.userId, text); $("text").value = "";
 };
 </script>
 </body>

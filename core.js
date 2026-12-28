@@ -134,7 +134,8 @@
     async _onReal(obj) {
       if (obj.type === "room_key") {
         const roomKey = await this.openSealed(obj.sealed_key);
-        this.rooms[obj.room_id] = { name: obj.room_name, key: roomKey };
+        this.rooms[obj.room_id] = { name: obj.room_name, kind: obj.kind || "group", key: roomKey,
+          dmWith: obj.kind === "dm" ? obj.from : undefined };
         for (const m of obj.members) this.peers[m.user_id] = m;
         await this.real.subscribeAsync(this.t(`chat/v1/room/${obj.room_id}`), { qos: 1 });
         this._dispatch(obj);
@@ -184,6 +185,33 @@
         pkg.sig = this.sign(pkg);
         this.real.publish(this.t(`chat/v1/ctl/${m.user_id}/in`), JSON.stringify(pkg), { qos: 1 });
       }
+    }
+    async searchUsers(query) {
+      this._sendReal({ type: "search_users", user_id: this.userId, fp: this.fp, query });
+      const resp = await this._wait((m) => ["search_results", "error"].includes(m.type));
+      if (resp.type === "error") throw new Error(resp.error);
+      return resp.users;
+    }
+    /** 1-1 chat: server creates/reuses a background two-person room. */
+    async openDm(targetUserId) {
+      this._sendReal({ type: "open_dm", user_id: this.userId, fp: this.fp, target_user_id: targetUserId });
+      const resp = await this._wait((m) => ["dm_opened", "error"].includes(m.type));
+      if (resp.type === "error") throw new Error(resp.error);
+      for (const m of resp.members) this.peers[m.user_id] = m;
+      if (!this.rooms[resp.room_id]) {
+        this.rooms[resp.room_id] = { name: "", kind: "dm", dmWith: targetUserId,
+          key: global.crypto.getRandomValues(new Uint8Array(32)) };
+        await this.real.subscribeAsync(this.t(`chat/v1/room/${resp.room_id}`), { qos: 1 });
+        for (const m of resp.members) {
+          if (m.user_id === this.userId) continue;
+          const pkg = { type: "room_key", room_id: resp.room_id, room_name: "", kind: "dm",
+            from: this.userId, sealed_key: await this.sealTo(m.x_pub, this.rooms[resp.room_id].key),
+            members: resp.members };
+          pkg.sig = this.sign(pkg);
+          this.real.publish(this.t(`chat/v1/ctl/${m.user_id}/in`), JSON.stringify(pkg), { qos: 1 });
+        }
+      }
+      return resp.room_id;
     }
     async sendText(roomId, text) {
       const room = this.rooms[roomId];
