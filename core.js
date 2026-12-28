@@ -131,7 +131,7 @@
       let creds = await this._wait((m) => ["broker_creds", "broker_creds_sealed", "error"].includes(m.type));
       if (creds.type === "error") throw new Error(creds.error);
       if (creds.type === "broker_creds_sealed") creds = JSON.parse(dec.decode(await this.openSealed(creds.sealed)));
-      const url = `wss://${creds.host}:${wssPort}/mqtt`;
+      const url = `${creds.tls === false ? "ws" : "wss"}://${creds.host}:${creds.ws_port || wssPort}/mqtt`;
       this.real = await this._connect(url, {
         clientId: `chat-web-${this.userId}-${this.fp}`,
         username: creds.username, password: creds.password });
