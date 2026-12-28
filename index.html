@@ -118,7 +118,12 @@ $("connectBtn").onclick = async () => {
     $("myId").textContent = core.userId || "（需邀請碼註冊）";
     await core.login(8084);
     $("status").textContent = "已登入 broker real";
-  } catch (e) { log("錯誤: " + e.message); }
+  } catch (e) {
+    if (/unknown|revoked/.test(e.message)) {
+      localStorage.removeItem("mqtt-chat-identity");
+      log("本機身分在 server 不存在（資料庫已清空），已清除，請重新整理用邀請碼註冊");
+    } else log("錯誤: " + e.message);
+  }
 };
 $("createRoomBtn").onclick = async () => {
   const name = $("roomName").value || "群組";
@@ -148,7 +153,12 @@ $("searchBtn").onclick = async () => {
       };
       $("results").appendChild(b);
     }
-  } catch (e) { log("錯誤: " + e.message); }
+  } catch (e) {
+    if (/unknown|revoked/.test(e.message)) {
+      localStorage.removeItem("mqtt-chat-identity");
+      log("本機身分在 server 不存在（資料庫已清空），已清除，請重新整理用邀請碼註冊");
+    } else log("錯誤: " + e.message);
+  }
 };
 $("addMemberBtn").onclick = async () => {
   await core.addMember(currentRoom, $("memberId").value.trim());
