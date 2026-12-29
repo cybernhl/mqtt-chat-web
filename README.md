@@ -1,6 +1,16 @@
-# mqtt-chat-web
+# MQTT 聊天（網頁版）
 
-MQTT 聊天網頁版 client（GitHub Pages）。公開頁面無 secret：
-init broker 地址、server 公鑰、protocol 而已；憑證逐人短效、邀請碼一次性綁定。
-core.js 與 Python/KMP 同一套 protocol（公告驗簽、邀請註冊、challenge 登入、
-密封憑證、room key 包裹、群訊息 E2EE、ack/retry）。
+開啟 https://cybernhl.github.io/mqtt-chat-web/ 即可使用，不用安裝。
+
+## 使用流程
+
+1. 跟管理員拿一組邀請碼（一次性）。
+2. 開啟網頁，填暱稱和邀請碼，按「註冊」。
+3. 註冊後自動登入；之後再開網頁會自動以同一身分登入，不用再填邀請碼。
+4. 搜尋對方暱稱，點一下就開始一對一聊天。
+5. 建群組：輸入群組名稱建立，把對方加入後即可群聊。
+
+## 注意
+
+- 身分存在這個瀏覽器裡；換瀏覽器或清除資料後，需要新的邀請碼重新註冊。
+- 無痕視窗關閉後身分就消失，適合臨時測試。
